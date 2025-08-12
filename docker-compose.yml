@@ -1,0 +1,41 @@
+services:
+  # Сервис PostgreSQL
+  postgres:
+    image: postgres:16  # Используем облегчённый alpine-образ
+    container_name: postgres_db
+    env_file: .env  # Подключаем переменные из .env файла
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data  # Сохраняем данные БД
+    ports:
+      - "5432:5432"  # Пробрасываем порт для доступа с хоста
+    healthcheck:  # Добавляем healthcheck для проверки готовности БД
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Сервис Telegram бота
+  telegram_bot:
+    build: .  # Собираем образ из Dockerfile в текущей директории
+    container_name: telegram_bot
+    depends_on:
+      postgres:
+        condition: service_healthy  # Ждём пока БД станет доступна
+    env_file: .env  # Те же переменные окружения
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${POSTGRES_USER}  # Используем переменные из .env
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: ${POSTGRES_DB}
+      TOKEN: ${TOKEN}
+    restart: unless-stopped
+
+# Определяем том для хранения данных БД
+volumes:
+  postgres_data:
