@@ -24,6 +24,8 @@ from database import db
 from config import config
 from datetime import datetime, timezone
 import utils
+import textract
+import os
 
 
 logging.basicConfig(
@@ -183,8 +185,36 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
     if update.edited_message is not None:
         await edited_message_handle(update, context)
         return
+    
+    chat_id = update.effective_chat.id
+    temp_dir = "/tmp/telegram_bot"
+    os.makedirs(temp_dir, exist_ok=True)
 
-    _message = message or update.message.text
+    if message:
+        _message = message
+    elif update.message.text:
+        _message = update.message.text
+    elif update.message.photo:
+        try:
+            original_path = f"{temp_dir}/{chat_id}_original_{update.message.photo[-1].file_id}"
+            photo = await update.message.photo[-1].get_file()
+            await photo.download_to_drive(original_path)
+            _message = textract.process(original_path)
+        except:
+            await update.message.reply_text("🥲 Не могу прочитать файл</b>!", parse_mode=ParseMode.HTML)
+            return            
+    elif update.message.document:
+        try:
+            original_path = f"{temp_dir}/{chat_id}_original_{update.message.document.file_name}"
+            file = await update.message.document.get_file()
+            await file.download_to_drive(original_path)
+            _message = textract.process(original_path)
+        except:
+            await update.message.reply_text("🥲 Не могу прочитать файл</b>!", parse_mode=ParseMode.HTML)
+            return
+    else:
+        await update.message.reply_text("🥲 Ваше сообщение пустое</b>!", parse_mode=ParseMode.HTML)
+        return        
 
     # remove bot mention (in group chats)
     if update.message.chat.type != "private":
@@ -348,7 +378,7 @@ def run_bot() -> None:
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & user_filter, message_handle))
     application.add_handler(MessageHandler(filters.PHOTO & ~filters.COMMAND & user_filter, message_handle))
     application.add_handler(MessageHandler(filters.VIDEO & ~filters.COMMAND & user_filter, unsupport_message_handle))
-    application.add_handler(MessageHandler(filters.Document.ALL & ~filters.COMMAND & user_filter, unsupport_message_handle))
+    application.add_handler(MessageHandler(filters.Document.ALL & ~filters.COMMAND & user_filter, message_handle))
     application.add_handler(CommandHandler("retry", retry_handle, filters=user_filter))
     application.add_handler(CommandHandler("new", new_dialog_handle, filters=user_filter))
     application.add_handler(CommandHandler("cancel", cancel_handle, filters=user_filter))
