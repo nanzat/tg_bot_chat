@@ -2,6 +2,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, scoped_session
 from models import Base, User
 from config import config
+import logging
+
+
+
+logger = logging.getLogger(__name__)
 
 class Database:
     def __init__(self):
@@ -77,7 +82,7 @@ class Database:
         session = self.get_session()
         try:
             user = session.query(User).filter_by(id=user_id).first()
-            return user.messages   
+            return user.messages or [] 
         finally:
             session.close()
 

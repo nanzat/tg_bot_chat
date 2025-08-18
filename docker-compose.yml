@@ -21,6 +21,8 @@ services:
 
   # Сервис Telegram бота
   telegram_bot:
+    extra_hosts:
+      - "host.docker.internal:host-gateway" 
     build: .  # Собираем образ из Dockerfile в текущей директории
     container_name: telegram_bot
     depends_on:

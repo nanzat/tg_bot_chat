@@ -8,7 +8,8 @@ class Config:
     
     # параметры подключения для бд из файла .env
 
-    DB_HOST = 'localhost:5432'
+    DB_HOST = os.getenv('DB_HOST')
+    DB_PORT = os.getenv('DB_PORT')
     DB_NAME = os.getenv('POSTGRES_DB')
     DB_USER = os.getenv('POSTGRES_USER')
     DB_PASS = os.getenv('POSTGRES_PASSWORD')
@@ -17,7 +18,7 @@ class Config:
 
     @property
     def DATABASE_URL(self):
-        return f'postgresql+psycopg2://{self.DB_USER}:{self.DB_PASS}@{self.DB_HOST}/{self.DB_NAME}'
+        return f'postgresql+psycopg2://{self.DB_USER}:{self.DB_PASS}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}'
 
 config = Config()
 # print(config.enable_message_streaming)

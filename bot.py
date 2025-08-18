@@ -37,16 +37,10 @@ user_semaphores = {}
 user_tasks = {}
 
 HELP_MESSAGE = """Commands:
-⚪ /retry – Regenerate last bot answer
-⚪ /new – Start new dialog
-⚪ /mode – Select chat mode
-⚪ /settings – Show settings
-⚪ /balance – Show balance
-⚪ /help – Show help
-
-🎨 Generate images from text prompts in <b>👩‍🎨 Artist</b> /mode
-👥 Add bot to <b>group chat</b>: /help_group_chat
-🎤 You can send <b>Voice Messages</b> instead of text
+⚪ /retry – Переделать последний ответ
+⚪ /new – Начать новый диалог
+⚪ /help – Показать комманды
+⚪ /cancel – Остановить текущую генерацию
 """
 
 allowed_telegram_usernames = ["@nanzat0", "@Tranqu1111ty"]
@@ -94,7 +88,7 @@ async def start_handle(update: Update, context: CallbackContext):
     await register_user_if_not_exists(update, context)
     user_id = update.effective_user.id
 
-    reply_text = "Hi! I'm <b>ChatGPT</b> bot implemented with OpenAI API 🤖\n\n"
+    reply_text = "Привет! Я чат бот со встроенным ИИ 🤖\n\n"
     reply_text += HELP_MESSAGE
 
     await update.message.reply_text(reply_text, parse_mode=ParseMode.HTML)
@@ -107,7 +101,7 @@ async def help_handle(update: Update, context: CallbackContext):
 
 
 async def unsupport_message_handle(update: Update, context: CallbackContext, message=None):
-    error_text = f"I don't know how to read files or videos. Send the picture in normal mode (Quick Mode)."
+    error_text = f"Я не знаю как читать файлы, видео или фотографии"
     logger.error(error_text)
     await update.message.reply_text(error_text)
     return
@@ -118,8 +112,8 @@ async def is_previous_message_not_answered_yet(update: Update, context: Callback
 
     user_id = update.effective_user.id
     if user_semaphores[user_id].locked():
-        text = "⏳ Please <b>wait</b> for a reply to the previous message\n"
-        text += "Or you can /cancel it"
+        text = "⏳ Пожалуйста <b>подождите/b> ответа на предыдущее сообщение\n"
+        text += "Или можете прервать его /cancel"
         await update.message.reply_text(text, reply_to_message_id=update.message.id, parse_mode=ParseMode.HTML)
         return True
     else:
@@ -133,7 +127,7 @@ async def new_dialog_handle(update: Update, context: CallbackContext):
     user_id = update.effective_user.id
 
     db.clean_messages(user_id)
-    await update.message.reply_text("Starting new dialog ✅")
+    await update.message.reply_text("Начинаю новый диалог✅")
 
 
 async def cancel_handle(update: Update, context: CallbackContext):
@@ -145,12 +139,12 @@ async def cancel_handle(update: Update, context: CallbackContext):
         task = user_tasks[user_id]
         task.cancel()
     else:
-        await update.message.reply_text("<i>Nothing to cancel...</i>", parse_mode=ParseMode.HTML)
+        await update.message.reply_text("<i>Нечего останавливать...</i>", parse_mode=ParseMode.HTML)
 
 
 async def edited_message_handle(update: Update, context: CallbackContext):
     if update.edited_message.chat.type == "private":
-        text = "🥲 Unfortunately, message <b>editing</b> is not supported"
+        text = "🥲 К сожалению, <b>редактирование</b> сообщений не поддерживается"
         await update.edited_message.reply_text(text, parse_mode=ParseMode.HTML)
 
 
@@ -213,7 +207,7 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
             await update.message.chat.send_action(action="typing")
 
             if _message is None or len(_message) == 0:
-                 await update.message.reply_text("🥲 You sent <b>empty message</b>. Please, try again!", parse_mode=ParseMode.HTML)
+                 await update.message.reply_text("🥲 Вы прислали <b>пустое сообщение</b>!", parse_mode=ParseMode.HTML)
                  return
 
             dialog_messages = db.get_messages(user_id=user_id)
@@ -269,8 +263,9 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
             raise
 
         except Exception as e:
-            error_text = f"Something went wrong during completion. Reason: {e}"
+            error_text = f"Что-то пошло не так. Причина: {e}"
             logger.error(error_text)
+            logger.error(traceback.format_exc())
             await update.message.reply_text(error_text)
             # traceback.print_exc()
             return
@@ -278,9 +273,9 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
         # send message if some messages were removed from the context
         if n_first_dialog_messages_removed > 0:
             if n_first_dialog_messages_removed == 1:
-                text = "✍️ <i>Note:</i> Your current dialog is too long, so your <b>first message</b> was removed from the context.\n Send /new command to start new dialog"
+                text = "✍️ <i>Напоминание:</i> Текущий диалог слишком длинный, поэтому <b>fпервое сообщение</b> было удалено из контекста.\n Отправьте комманду /new для начала нового диалога"
             else:
-                text = f"✍️ <i>Note:</i> Your current dialog is too long, so <b>{n_first_dialog_messages_removed} first messages</b> were removed from the context.\n Send /new command to start new dialog"
+                text = f"✍️ <i>Напоминание:</i> Текущий диалог слишком длинный, поэтому <b>{n_first_dialog_messages_removed} первых сообщений</b> были удалены из контекста.\n Отправьте комманду /new для начала нового диалога"
             await update.message.reply_text(text, parse_mode=ParseMode.HTML)
 
     async with user_semaphores[user_id]:
@@ -293,7 +288,7 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
         try:
             await task
         except asyncio.CancelledError:
-            await update.message.reply_text("✅ Canceled", parse_mode=ParseMode.HTML)
+            await update.message.reply_text("✅ Отменено", parse_mode=ParseMode.HTML)
         else:
             pass
         finally:
@@ -309,7 +304,7 @@ async def retry_handle(update: Update, context: CallbackContext):
 
     dialog_messages = db.get_messages(user_id)
     if len(dialog_messages) == 0:
-        await update.message.reply_text("No message to retry 🤷‍♂️")
+        await update.message.reply_text("Нет сообщений для перегенерации 🤷‍♂️")
         return
 
     last_dialog_message = dialog_messages.pop()
@@ -320,10 +315,10 @@ async def retry_handle(update: Update, context: CallbackContext):
 
 async def post_init(application: Application):
     await application.bot.set_my_commands([
-        BotCommand("/new", "Start new dialog"),
-        BotCommand("/retry", "Re-generate response for previous query"),
-        BotCommand("/help", "Show help message"),
-        BotCommand("/cancel", "Stop current action")
+        BotCommand("/new", "Новый диалог"),
+        BotCommand("/retry", "Перегенерировать сообщение"),
+        BotCommand("/help", "Показать комманды"),
+        BotCommand("/cancel", "Прервать текущую генерацию")
     ])
 
 def run_bot() -> None:
