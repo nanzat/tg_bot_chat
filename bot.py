@@ -190,12 +190,14 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
     chat_id = update.effective_chat.id
     temp_dir = "/tmp/telegram_bot"
     os.makedirs(temp_dir, exist_ok=True)
-
+    
+    _message = ""
     if message:
         _message = message
     elif update.message.text:
         _message = update.message.text
-    elif update.message.photo:
+    
+    if update.message.photo:
         try:
             photo = await update.message.photo[-1].get_file()
             mime_type = photo.file_path.split('.')[-1].lower() if photo.file_path else None
@@ -206,7 +208,7 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
             await photo.download_to_drive(original_path)
             raw_text = textract.process(original_path)
             encoding = chardet.detect(raw_text)['encoding']
-            _message = raw_text.decode(encoding)
+            _message += "\n" + raw_text.decode(encoding)
         except:
             await update.message.reply_text("🥲 Не могу прочитать файл</b>!", parse_mode=ParseMode.HTML)
             return            
@@ -217,7 +219,7 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
             await file.download_to_drive(original_path)
             raw_text = textract.process(original_path)
             encoding = chardet.detect(raw_text)['encoding']
-            _message = raw_text.decode(encoding)
+            _message += "\n" + raw_text.decode(encoding)
         except:
             await update.message.reply_text("🥲 Не могу прочитать файл</b>!", parse_mode=ParseMode.HTML)
             return
