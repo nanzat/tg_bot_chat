@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 import utils
 import textract
 import os
+import chardet
 
 
 logging.basicConfig(
@@ -199,7 +200,9 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
             original_path = f"{temp_dir}/{chat_id}_original_{update.message.photo[-1].file_id}"
             photo = await update.message.photo[-1].get_file()
             await photo.download_to_drive(original_path)
-            _message = textract.process(original_path)
+            raw_text = textract.process(original_path)
+            encoding = chardet.detect(raw_text)['encoding']
+            _message = raw_text.decode(encoding)
         except:
             await update.message.reply_text("🥲 Не могу прочитать файл</b>!", parse_mode=ParseMode.HTML)
             return            
@@ -208,7 +211,9 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
             original_path = f"{temp_dir}/{chat_id}_original_{update.message.document.file_name}"
             file = await update.message.document.get_file()
             await file.download_to_drive(original_path)
-            _message = textract.process(original_path)
+            raw_text = textract.process(original_path)
+            encoding = chardet.detect(raw_text)['encoding']
+            _message = raw_text.decode(encoding)
         except:
             await update.message.reply_text("🥲 Не могу прочитать файл</b>!", parse_mode=ParseMode.HTML)
             return
