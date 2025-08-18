@@ -153,28 +153,28 @@ async def edited_message_handle(update: Update, context: CallbackContext):
 
 async def error_handle(update: Update, context: CallbackContext) -> None:
     logger.error(msg="Exception while handling an update:", exc_info=context.error)
+    await context.bot.send_message(update.effective_chat.id, "Произошла ошибка при генерации ответа, попробуйте снова")
+    # try:
+    #     # collect error message
+    #     tb_list = traceback.format_exception(None, context.error, context.error.__traceback__)
+    #     tb_string = "".join(tb_list)
+    #     update_str = update.to_dict() if isinstance(update, Update) else str(update)
+    #     message = (
+    #         f"An exception was raised while handling an update\n"
+    #         f"<pre>update = {html.escape(json.dumps(update_str, indent=2, ensure_ascii=False))}"
+    #         "</pre>\n\n"
+    #         f"<pre>{html.escape(tb_string)}</pre>"
+    #     )
 
-    try:
-        # collect error message
-        tb_list = traceback.format_exception(None, context.error, context.error.__traceback__)
-        tb_string = "".join(tb_list)
-        update_str = update.to_dict() if isinstance(update, Update) else str(update)
-        message = (
-            f"An exception was raised while handling an update\n"
-            f"<pre>update = {html.escape(json.dumps(update_str, indent=2, ensure_ascii=False))}"
-            "</pre>\n\n"
-            f"<pre>{html.escape(tb_string)}</pre>"
-        )
-
-        # split text into multiple messages due to 4096 character limit
-        for message_chunk in split_text_into_chunks(message, 4096):
-            try:
-                await context.bot.send_message(update.effective_chat.id, message_chunk, parse_mode=ParseMode.HTML)
-            except telegram.error.BadRequest:
-                # answer has invalid characters, so we send it without parse_mode
-                await context.bot.send_message(update.effective_chat.id, message_chunk)
-    except:
-        await context.bot.send_message(update.effective_chat.id, "Some error in error handler")
+    #     # split text into multiple messages due to 4096 character limit
+    #     for message_chunk in split_text_into_chunks(message, 4096):
+    #         try:
+    #             await context.bot.send_message(update.effective_chat.id, message_chunk, parse_mode=ParseMode.HTML)
+    #         except telegram.error.BadRequest:
+    #             # answer has invalid characters, so we send it without parse_mode
+    #             await context.bot.send_message(update.effective_chat.id, message_chunk)
+    # except:
+    #     await context.bot.send_message(update.effective_chat.id, "Some error in error handler")
 
 
 async def message_handle(update: Update, context: CallbackContext, message=None):
@@ -192,25 +192,25 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
     os.makedirs(temp_dir, exist_ok=True)
     
     _message = ""
+    caption = update.message.caption or ""
     if message:
         _message = message
     elif update.message.text:
         _message = update.message.text
-    
-    if update.message.photo:
+    elif update.message.photo:
         try:
             photo = await update.message.photo[-1].get_file()
             mime_type = photo.file_path.split('.')[-1].lower() if photo.file_path else None
             if mime_type is None:
-                await update.message.reply_text("🥲 Не могу прочитать файл</b>!", parse_mode=ParseMode.HTML)
+                await update.message.reply_text("🥲 Не могу прочитать <b>файл</b>!", parse_mode=ParseMode.HTML)
                 return   
             original_path = f"{temp_dir}/{chat_id}_original_{update.message.photo[-1].file_id}.{mime_type}"
             await photo.download_to_drive(original_path)
             raw_text = textract.process(original_path)
             encoding = chardet.detect(raw_text)['encoding']
-            _message += "\n" + raw_text.decode(encoding)
+            _message += caption + "\n" + f"Текст из фото:{raw_text.decode(encoding)}"
         except:
-            await update.message.reply_text("🥲 Не могу прочитать файл</b>!", parse_mode=ParseMode.HTML)
+            await update.message.reply_text("🥲 Не могу прочитать <b>файл</b>!", parse_mode=ParseMode.HTML)
             return            
     elif update.message.document:
         try:
@@ -219,13 +219,10 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
             await file.download_to_drive(original_path)
             raw_text = textract.process(original_path)
             encoding = chardet.detect(raw_text)['encoding']
-            _message += "\n" + raw_text.decode(encoding)
+            _message += caption + "\n" + f"Текст из файла:{raw_text.decode(encoding)}"
         except:
-            await update.message.reply_text("🥲 Не могу прочитать файл</b>!", parse_mode=ParseMode.HTML)
-            return
-    else:
-        await update.message.reply_text("🥲 Ваше сообщение пустое</b>!", parse_mode=ParseMode.HTML)
-        return        
+            await update.message.reply_text("🥲 Не могу прочитать <b>файл</b>!", parse_mode=ParseMode.HTML)
+            return      
 
     # remove bot mention (in group chats)
     if update.message.chat.type != "private":
@@ -383,16 +380,16 @@ def run_bot() -> None:
         group_ids = [x for x in any_ids if x < 0]
         user_filter = filters.User(username=usernames) | filters.User(user_id=user_ids) | filters.Chat(chat_id=group_ids)
 
-    application.add_handler(CommandHandler("start", start_handle, filters=user_filter))
-    application.add_handler(CommandHandler("help", help_handle, filters=user_filter))
+    application.add_handler(CommandHandler("start", start_handle))
+    application.add_handler(CommandHandler("help", help_handle))
 
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & user_filter, message_handle))
-    application.add_handler(MessageHandler(filters.PHOTO & ~filters.COMMAND & user_filter, message_handle))
-    application.add_handler(MessageHandler(filters.VIDEO & ~filters.COMMAND & user_filter, unsupport_message_handle))
-    application.add_handler(MessageHandler(filters.Document.ALL & ~filters.COMMAND & user_filter, message_handle))
-    application.add_handler(CommandHandler("retry", retry_handle, filters=user_filter))
-    application.add_handler(CommandHandler("new", new_dialog_handle, filters=user_filter))
-    application.add_handler(CommandHandler("cancel", cancel_handle, filters=user_filter))
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, message_handle))
+    application.add_handler(MessageHandler(filters.PHOTO & ~filters.COMMAND, message_handle))
+    application.add_handler(MessageHandler(filters.VIDEO & ~filters.COMMAND, unsupport_message_handle))
+    application.add_handler(MessageHandler(filters.Document.ALL & ~filters.COMMAND, message_handle))
+    application.add_handler(CommandHandler("retry", retry_handle))
+    application.add_handler(CommandHandler("new", new_dialog_handle))
+    application.add_handler(CommandHandler("cancel", cancel_handle))
 
     application.add_error_handler(error_handle)
 
