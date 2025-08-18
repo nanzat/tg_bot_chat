@@ -197,8 +197,12 @@ async def message_handle(update: Update, context: CallbackContext, message=None)
         _message = update.message.text
     elif update.message.photo:
         try:
-            original_path = f"{temp_dir}/{chat_id}_original_{update.message.photo[-1].file_id}"
             photo = await update.message.photo[-1].get_file()
+            mime_type = photo.file_path.split('.')[-1].lower() if photo.file_path else None
+            if mime_type is None:
+                await update.message.reply_text("🥲 Не могу прочитать файл</b>!", parse_mode=ParseMode.HTML)
+                return   
+            original_path = f"{temp_dir}/{chat_id}_original_{update.message.photo[-1].file_id}.{mime_type}"
             await photo.download_to_drive(original_path)
             raw_text = textract.process(original_path)
             encoding = chardet.detect(raw_text)['encoding']
